@@ -338,6 +338,7 @@ void pre_auton(void) {
 // ---- Robot measurements ----
 const double WHEEL_DIAMETER = 3.25;
 const double GEAR_RATIO = 60.0 / 36.0;   // 36 on motor, 60 on wheel
+const double TRACK_WIDTH = 12.75;
 
 double inchesToDegrees(double inches) {
   return inches / (WHEEL_DIAMETER * 3.14159) * 360.0 * GEAR_RATIO;
@@ -351,6 +352,38 @@ void driveInches(double inches, int speed) {
   rightDrive.spinFor(forward, deg, degrees, speed, velocityUnits::pct); 
 }
 
+void driveDegree(double angle, int maxSpeed) {
+  // how many motor degrees each side needs to turn
+  double target = inchesToDegrees(TRACK_WIDTH * 3.14159 * angle / 360.0);
+  leftDrive.resetPosition();
+  rightDrive.resetPosition();
+
+  double kP = 0.2;   // how strongly it slows down near the target
+  int t = 0;         // timer
+
+  while (t < 3000) {
+    // 1. how far is left?
+    double traveled = (leftDrive.position(degrees) - rightDrive.position(degrees)) / 2.0;
+    double error = target - traveled;
+
+    // 3 close enough?
+    if (fabs(error) < 5) break;        // if close engouh then slow down for not tipping 
+
+    // 2. Set speed: far = fast, close = slow
+    double speed = error * kP;
+    if (speed >  maxSpeed) speed =  maxSpeed;       //condiitons
+    if (speed < -maxSpeed) speed = -maxSpeed;
+    if (fabs(speed) < 5) speed = (speed > 0) ? 5 : -5;
+
+    leftDrive.spin(forward, speed, percent);
+    rightDrive.spin(reverse, speed, percent);      //assign the value to each
+    wait(10, msec);
+    t += 10;
+  }
+
+  leftDrive.stop(brake);
+  rightDrive.stop(brake);
+}
 /*---------------------------------------------------------------------------*/
 /*                              Autonomous Task                              */
 /*---------------------------------------------------------------------------*/
@@ -358,7 +391,11 @@ void driveInches(double inches, int speed) {
 void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
-  driveInches(24.0, 50);                     //example
+  driveInches(6,60);
+  driveDegree(105.0, 60);
+  driveInches(28,60);
+  driveDegree(15,60);
+  driveInches(6,60);
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1,1);
   Controller1.Screen.print("L:%.0f R:%.0f", leftDrive.position(degrees), rightDrive.position(degrees) );            //display the degree spinned 
