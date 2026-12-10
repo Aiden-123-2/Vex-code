@@ -15,18 +15,18 @@ int drivePower = 100;
 
 motor intakeMotor(PORT15);
 
-motor armMotor(PORT16);
+motor armMotor(PORT16, true);
 bool armExtended = false;      //tracks if the arm is extended or not
-int armPower = 60;
+int armPower = 40;
 
 motor clawMotor(PORT17, true);
 bool clawOpen = false;          //tracks if the claw is open or not
 
-motor liftLeft(PORT18, true);
-motor liftRight(PORT19);
+motor liftLeft(PORT18);
+motor liftRight(PORT19, true);
 motor_group liftMotors = {liftLeft, liftRight};
 int liftPower = 80;       //power to run the lift motors at
-const int liftMaxHeight = 1350;
+const int liftMaxHeight = 1800;
 
 motor monitoredMotors[] = {leftFront, leftBack, rightFront, rightBack, intakeMotor, armMotor, clawMotor, liftLeft, liftRight};  //array of motors to be monitored for overheating
 
@@ -36,23 +36,63 @@ char lastBuffer[64] = "";  //buffer to store the last temperature readings to pr
 int selected = 1;
 bool speedChanged = true;
 int lastBatteryLevel = -1;
+int intake = 0;
+bool intakeMode = false;
+bool toggleMode = false;
+bool clawClosing = false;
+long unsigned int closingTime = 0;
 
 controller Controller1;
 
 brain Brain;
 
-bool buttonAPressed = false;    //variable used for debounce of button A
-bool buttonBPressed = false;    //variable used for debounce of button B
-bool buttonUpPressed = false;   //variable used for debounce of up button
-bool buttonDownPressed = false; //variable used for debounce of down button
-bool buttonRightPressed = false;  //variable used for debounce of right button
-bool buttonLeftPressed = false;   //variable used for debounce of left button
-bool buttonXPressed = false;    //variable used for debounce of button X
+//debounce variables
+bool buttonAPressed = false;
+bool buttonBPressed = false;
+bool buttonUpPressed = false;
+bool buttonDownPressed = false;
+bool buttonRightPressed = false;
+bool buttonLeftPressed = false;
+bool buttonXPressed = false;
+bool buttonYPressed = false;
+bool buttonR2Pressed = false;
+bool buttonL2Pressed = false;
 
 int screen = 1;
 int lastScreen = screen;
 
 const int DEADZONE = 10;    //Area that the joysticks must be outside of to register movement. Used to prevent accidental movement when the joysticks are near the center.
+
+void toggleArm() {
+  if (armExtended) {
+    armMotor.spinToPosition(0, degrees, armPower, velocityUnits::pct, false);
+  }
+  else {
+    armMotor.spinToPosition(90, degrees, armPower + 30, velocityUnits::pct, false);
+  }
+  armExtended = !armExtended;
+}
+
+void toggleClaw(bool blocking) {
+  if (clawOpen) {
+  clawOpen = false;
+  clawMotor.spin(reverse, 100, velocityUnits::pct);
+  clawClosing = true;
+    if (blocking) {
+      wait(230, msec);
+      clawMotor.stop(hold);
+    }
+    else {
+      closingTime = Brain.Timer.time(msec);
+    }
+  }
+
+  else {
+    clawOpen = true;
+    clawClosing = false;
+    clawMotor.spinToPosition(160, degrees, 100, velocityUnits::pct, false);
+  }
+}
 
 int applyScaling(int value) {    //Applying the deadzone to joystick values
   float scaled = 0.0f;   //variable to store the scaled value of the joystick
@@ -89,7 +129,7 @@ bool wasPressed(bool isPressing, bool &flag) {  //function to check if a button 
 
 void controlMotorSpeeds()  {
   static int count = 0;
-  if (wasPressed(Controller1.ButtonX.pressing(), buttonXPressed)) {
+  if (wasPressed(Controller1.ButtonLeft.pressing(), buttonLeftPressed)) {
     selected++;
     if (selected > 3) {
       selected = 1;
@@ -156,6 +196,34 @@ void controlMotorSpeeds()  {
   }
 }
 
+void toggleIntakeMode() {
+  if (intakeMode) {
+    intakeMotor.spin(reverse, 120, percent);
+    wait(160, msec);
+    intakeMotor.stop();
+
+    if (clawOpen) {
+      toggleClaw(true);
+    }
+
+    liftMotors.spinToPosition(500, degrees, 100, velocityUnits::pct, true);
+    toggleArm();
+  }
+
+  else {
+    liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+    if (armExtended) {
+      toggleArm();
+    }
+    
+    if (!clawOpen) {
+      toggleClaw(false);
+    }
+    intake = 1;
+  }
+  intakeMode = !intakeMode;
+}
+
 
 void monitorMotorTemps() {
   char buffer[64] = "";  //buffer to store the displayed message
@@ -208,13 +276,6 @@ void displayScreen() {
     }
   }
 
-  if (wasPressed(Controller1.ButtonLeft.pressing(), buttonLeftPressed)) {  //if button left is pressed and released, go to the previous screen
-    screen--;
-    if (screen < 1) {   //if the screen number is less than 1, reset it to 2
-      screen = 2;
-    }
-  } 
-
   if (screen == 1) {
     if (screen != lastScreen) {
       speedChanged = true;
@@ -249,10 +310,9 @@ void pre_auton(void) {
     wait(20, msec);  //wait for the claw to fully close
     timeout++;
   }
-  clawMotor.setMaxTorque(30, percent);
+  clawMotor.setMaxTorque(40, percent);
   clawMotor.stop(hold);
   clawMotor.resetPosition();
-  clawMotor.setStopping(hold);
   clawOpen = false;
 
   armMotor.resetPosition();
@@ -262,6 +322,9 @@ void pre_auton(void) {
   liftMotors.resetPosition();
   liftMotors.setStopping(hold);
 
+  leftDrive.setStopping(brake);
+  rightDrive.setStopping(brake);
+
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1, 1);
   Controller1.Screen.print(">Lift Power: %d%%", liftPower);
@@ -270,9 +333,11 @@ void pre_auton(void) {
   Controller1.Screen.setCursor(3, 1);
   Controller1.Screen.print("Drive Power: %d%%", drivePower);
 }
- ---- Robot measurements ----
+
+
+// ---- Robot measurements ----
 const double WHEEL_DIAMETER = 3.25;
-const double GEAR_RATIO = 48.0 / 36.0;   // 36 on motor, 48 on wheel
+const double GEAR_RATIO = 60.0 / 36.0;   // 36 on motor, 60 on wheel
 
 double inchesToDegrees(double inches) {
   return inches / (WHEEL_DIAMETER * 3.14159) * 360.0 * GEAR_RATIO;
@@ -287,20 +352,16 @@ void driveInches(double inches, int speed) {
 }
 
 /*---------------------------------------------------------------------------*/
-/*                          Pre-Autonomous Functions                         */
+/*                              Autonomous Task                              */
 /*---------------------------------------------------------------------------*/
 
 void autonomous(void) {
-  // ..........................................................................
-  // Insert autonomous user code here.
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
   driveInches(24.0, 50);                     //example
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1,1);
   Controller1.Screen.print("L:%.0f R:%.0f", leftDrive.position(degrees), rightDrive.position(degrees) );            //display the degree spinned 
-  
-  // ..........................................................................
 }
 
 
@@ -316,6 +377,9 @@ void usercontrol(void) {
   buttonRightPressed = false;
   buttonLeftPressed = false;
   buttonXPressed = false;
+  buttonYPressed = false;
+  buttonR2Pressed = false;
+  buttonL2Pressed = false;
   
   bool liftWasMoving = true;  //variable to track if the lift was moving in the last iteration of the loop
 
@@ -335,54 +399,78 @@ void usercontrol(void) {
     leftDrive.spin(forward, leftSpeed, percent);          //spin the left side motors at the calculated speed
     rightDrive.spin(forward, rightSpeed, percent);        //spin the right side motors at the calculated speed
 
-    int intake = Controller1.ButtonR2.pressing() - Controller1.ButtonL2.pressing();  //if R2 is pressed, intake = 1, if L2 is pressed, intake = -1, if both are pressed, intake = 0
-    intake *= 100;           //scale the intake value to run the motor at full speed
-    intakeMotor.spin(forward, intake, percent);     //run the intake motor
+
+    if (wasPressed(Controller1.ButtonX.pressing(), buttonXPressed)) {
+      toggleIntakeMode();
+    }
+
+    if (Controller1.ButtonL2.pressing()) {
+      intake = -1;
+    }
+    else if (intakeMode) {
+      intake = intake == -1 ? 1 : intake;
+      intake = wasPressed(Controller1.ButtonR2.pressing(), buttonR2Pressed) ? intake == 1 ? 0 : 1 : intake;
+    }
+    else {
+      intake = 0;
+    }
+
+
+
+    intakeMotor.spin(forward, intake * 100, percent);
+
 
     int lift = Controller1.ButtonR1.pressing() - Controller1.ButtonL1.pressing();
     lift *= liftPower;     //scale the lift value to run the motor at the set speed
-    if (lift == 0) {
-      if (liftWasMoving) {    //if the lift was moving in the last iteration of the loop, stop the lift motors and hold their position
-        liftMotors.stop(hold);     //if neither button is pressed, hold the lift in place
-        liftWasMoving = false;    //set the variable to false since the lift is no longer moving
-      }
+    
+    if (lift == 0) {    //if the lift was moving in the last iteration of the loop, stop the lift motors and hold their position
+        if (liftWasMoving) {
+          liftMotors.stop(hold);     //if neither button is pressed, hold the lift in place
+          liftWasMoving = false;    //set the variable to false since the lift is no longer moving
+        }
+    }
+    else if ((lift > 0 && liftMotors.position(degrees) < liftMaxHeight) || (lift < 0 && liftMotors.position(degrees) > 0)) {
+      liftMotors.spin(forward, lift, percent);
+      liftWasMoving = true;    //if the lift is moving, set the variable to true
     }
     else {
-      if ((lift > 0 && liftMotors.position(degrees) < liftMaxHeight) || (lift < 0 && liftMotors.position(degrees) > 0)) {
-        liftMotors.spin(forward, lift, percent);
-        liftWasMoving = true;    //if the lift is moving, set the variable to true
-      }
-      else {
-        liftMotors.stop();
-      }
+      liftMotors.stop();
     }
 
-    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed)) {  //if button A is pressed and released, toggle the arm position
-      if (armExtended) {
-        armExtended = false;
-        armMotor.spinToPosition(0, degrees, armPower, velocityUnits::pct, false);
-      }
-      else {
-        armExtended = true;
-        armMotor.spinToPosition(90, degrees, armPower, velocityUnits::pct, false);
-      }
+
+
+    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= 390) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
+      toggleArm();
     }
-    
+
+
     if (wasPressed(Controller1.ButtonB.pressing(), buttonBPressed)) {  //if button B is pressed and released, toggle the claw position
-      if (clawOpen) {
-        clawOpen = false;
-        clawMotor.setMaxTorque(100, percent);
-        clawMotor.spinToPosition(75, degrees, 100, velocityUnits::pct, false);
-      }
-      else {
-        clawOpen = true;
-        clawMotor.setMaxTorque(100, percent);
-        clawMotor.spinToPosition(146, degrees, 100, velocityUnits::pct, false);
-      }
+      toggleClaw(false);
     }
 
-    if (clawMotor.isDone()) {
-      clawMotor.setMaxTorque(30, percent);
+
+    if (clawClosing && Brain.Timer.time(msec) - closingTime >= 350) {
+      clawMotor.stop(hold);
+      clawClosing = false;
+    }
+
+    if (wasPressed(Controller1.ButtonY.pressing(), buttonYPressed)) {
+      if (toggleMode) {
+        liftMotors.spinToPosition(750, degrees, 100, velocityUnits::pct, false);
+        armMotor.spinToPosition(120, degrees, 100, velocityUnits::pct, false);
+      }
+
+      else {
+        liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
+        
+        armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, false);
+
+        if (!clawOpen) {
+          toggleClaw(false);
+        }
+      }
+      toggleMode = !toggleMode;
+      armExtended = true;
     }
 
     displayScreen();
