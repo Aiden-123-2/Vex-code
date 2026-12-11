@@ -78,12 +78,12 @@ void toggleClaw(bool blocking) {
   if (clawOpen) {
   clawOpen = false;
   clawMotor.spin(reverse, 100, velocityUnits::pct);
-  clawClosing = true;
     if (blocking) {
       wait(230, msec);
-      clawMotor.stop(hold);
+      clawMotor.stop();
     }
     else {
+      clawClosing = true;
       closingTime = Brain.Timer.time(msec);
     }
   }
@@ -106,11 +106,13 @@ void toggleIntakeMode() {
     }
 
     liftMotors.spinToPosition(500, degrees, 100, velocityUnits::pct, true);
-    toggleArm();
+    if (!armExtended) {
+      toggleArm();
+    }
   }
 
   else {
-    liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+    liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
     if (armExtended) {
       toggleArm();
     }
@@ -177,7 +179,7 @@ void controlMotorSpeeds()  {
 
   else if (Controller1.ButtonUp.pressing()) {
     count++;
-    if (count % 3 == 0) {
+    if (count % 2 == 0) {
       if (selected == 1) liftPower++;
       if (selected == 2) armPower++;
       if (selected == 3) drivePower++;
@@ -233,8 +235,8 @@ void monitorMotorTemps() {
 
   for (int i = 0; i < motorCount; i++) {
     double temp = monitoredMotors[i].temperature(celsius);  //get the temperature of the motor in celsius
-      snprintf(motorTemp, sizeof(motorTemp), "%d° ", (int)temp);  //convert the temperature to a string
-      strcat(buffer, motorTemp);
+    snprintf(motorTemp, sizeof(motorTemp), "%d° ", (int)temp);  //convert the temperature to a string
+    strcat(buffer, motorTemp);
   }
 
   if (strcmp(buffer, lastBuffer) != 0) {        //If current buffer is different from last buffer, print new buffer and update last buffer
@@ -310,14 +312,14 @@ void pre_auton(void) {
 
   liftMotors.resetPosition();
   liftMotors.setStopping(hold);
-  liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+  liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
 
   while (fabs(clawMotor.velocity(rpm)) > 0.1 && timeout < 100) {    //wait until the claw is fully closed or a timeout of 2 seconds is reached to prevent the robot from getting stuck
     wait(20, msec);  //wait for the claw to fully close
     timeout++;
   }
   clawMotor.setMaxTorque(40, percent);
-  clawMotor.stop(hold);
+  clawMotor.setStopping(hold);
   clawMotor.resetPosition();
   clawOpen = false;
 
@@ -360,6 +362,7 @@ void driveInches(double inches, int maxSpeed) {
   
   double kP = 0.4;  // how strongly it slows down near the target
   int elapsed = 0;        // timer
+  double tolerance = 5.0;
 
   int timeout = (int)std::max(2000.0, (fabs(inches) * 500.0) + 1000.0);      // set a timeout based on the target distance to prevent getting stuck
 
@@ -367,7 +370,7 @@ void driveInches(double inches, int maxSpeed) {
     double travelled = (leftDrive.position(degrees) + rightDrive.position(degrees)) / 2.0;
     double error = target - travelled;
 
-    if (fabs(error) == 0) break;        // if close enough then slow down for not tipping 
+    if (fabs(error) < tolerance) break;        // if close enough then slow down for not tipping 
 
     double speed = error * kP;
     if (speed > maxSpeed) speed = maxSpeed;
@@ -392,6 +395,7 @@ void turnDegrees(double angle, int maxSpeed) {
 
   double kP = 0.4;   // how strongly it slows down near the target
   int elapsed = 0;         // timer
+  double tolerance = 5.0;
 
   int timeout = (int)std::max(1500.0, (fabs(angle) * 20.0) + 1000.0);      // set a timeout based on the target distance to prevent getting stuck
 
@@ -401,7 +405,7 @@ void turnDegrees(double angle, int maxSpeed) {
     double error = target - travelled;
 
     // 3 close enough?
-    if (fabs(error) == 0) break;
+    if (fabs(error) < tolerance) break;
 
       // 2. Set speed: far = fast, close = slow
     double speed = error * kP;
@@ -426,13 +430,13 @@ void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
-  liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+  liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
   toggleClaw(true);
   toggleArm();
 
   driveInches(6,60);
   turnDegrees(105.0, 60);
-  driveInches(28,60);
+  driveInches(30,60);
   turnDegrees(15,60);
   driveInches(6,60);
 
@@ -518,7 +522,7 @@ void usercontrol(void) {
 
 
 
-    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= 390) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
+    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= 290) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
       toggleArm();
     }
 
@@ -528,8 +532,8 @@ void usercontrol(void) {
     }
 
 
-    if (clawClosing && Brain.Timer.time(msec) - closingTime >= 350) {
-      clawMotor.stop(hold);
+    if (clawClosing && Brain.Timer.time(msec) - closingTime >= 230) {
+      clawMotor.stop();
       clawClosing = false;
     }
 
