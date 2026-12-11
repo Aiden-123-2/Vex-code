@@ -64,6 +64,7 @@ int lastScreen = screen;
 const int DEADZONE = 10;    //Area that the joysticks must be outside of to register movement. Used to prevent accidental movement when the joysticks are near the center.
 
 void toggleArm() {
+  toggleMode = false;
   if (armExtended) {
     armMotor.spinToPosition(0, degrees, armPower, velocityUnits::pct, false);
   }
@@ -93,6 +94,35 @@ void toggleClaw(bool blocking) {
     clawMotor.spinToPosition(160, degrees, 100, velocityUnits::pct, false);
   }
 }
+
+void toggleIntakeMode() {
+  if (intakeMode) {
+    intakeMotor.spin(reverse, 100, percent);
+    wait(160, msec);
+    intakeMotor.stop();
+
+    if (clawOpen) {
+      toggleClaw(true);
+    }
+
+    liftMotors.spinToPosition(500, degrees, 100, velocityUnits::pct, true);
+    toggleArm();
+  }
+
+  else {
+    liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+    if (armExtended) {
+      toggleArm();
+    }
+    
+    if (!clawOpen) {
+      toggleClaw(false);
+    }
+    intake = 1;
+  }
+  intakeMode = !intakeMode;
+}
+
 
 int applyScaling(int value) {    //Applying the deadzone to joystick values
   float scaled = 0.0f;   //variable to store the scaled value of the joystick
@@ -196,34 +226,6 @@ void controlMotorSpeeds()  {
   }
 }
 
-void toggleIntakeMode() {
-  if (intakeMode) {
-    intakeMotor.spin(reverse, 100, percent);
-    wait(160, msec);
-    intakeMotor.stop();
-
-    if (clawOpen) {
-      toggleClaw(true);
-    }
-
-    liftMotors.spinToPosition(500, degrees, 100, velocityUnits::pct, true);
-    toggleArm();
-  }
-
-  else {
-    liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
-    if (armExtended) {
-      toggleArm();
-    }
-    
-    if (!clawOpen) {
-      toggleClaw(false);
-    }
-    intake = 1;
-  }
-  intakeMode = !intakeMode;
-}
-
 
 void monitorMotorTemps() {
   char buffer[64] = "";  //buffer to store the displayed message
@@ -306,6 +308,10 @@ void pre_auton(void) {
   int timeout = 0;
   wait(100, msec);  //wait for the claw to start closing before checking velocity
 
+  liftMotors.resetPosition();
+  liftMotors.setStopping(hold);
+  liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+
   while (fabs(clawMotor.velocity(rpm)) > 0.1 && timeout < 100) {    //wait until the claw is fully closed or a timeout of 2 seconds is reached to prevent the robot from getting stuck
     wait(20, msec);  //wait for the claw to fully close
     timeout++;
@@ -319,8 +325,6 @@ void pre_auton(void) {
   armMotor.setStopping(hold);
   armExtended = false;
 
-  liftMotors.resetPosition();
-  liftMotors.setStopping(hold);
 
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
@@ -332,6 +336,11 @@ void pre_auton(void) {
   Controller1.Screen.print("Arm Power: %d%%", armPower);
   Controller1.Screen.setCursor(3, 1);
   Controller1.Screen.print("Drive Power: %d%%", drivePower);
+
+  armMotor.spinToPosition(20, degrees, armPower, velocityUnits::pct, true);
+  toggleClaw(false);
+  armMotor.spinToPosition(0, degrees, armPower, velocityUnits::pct, true);
+  liftMotors.spinToPosition(0, degrees, 100, velocityUnits::pct, true);
 }
 
 
@@ -350,13 +359,15 @@ void driveInches(double inches, int maxSpeed) {
   rightDrive.resetPosition();
   
   double kP = 0.4;  // how strongly it slows down near the target
-  int t = 0;        // timer
+  int elapsed = 0;        // timer
 
-  while (t < 3000) {
+  int timeout = (int)std::max(2000.0, (fabs(inches) * 500.0) + 1000.0);      // set a timeout based on the target distance to prevent getting stuck
+
+  while (elapsed < timeout) {
     double travelled = (leftDrive.position(degrees) + rightDrive.position(degrees)) / 2.0;
     double error = target - travelled;
 
-    if (fabs(error) < 5) break;  // if it gets close enough then stop to prevent overshooting
+    if (fabs(error) == 0) break;        // if close enough then slow down for not tipping 
 
     double speed = error * kP;
     if (speed > maxSpeed) speed = maxSpeed;
@@ -366,7 +377,7 @@ void driveInches(double inches, int maxSpeed) {
     leftDrive.spin(forward, speed, percent);
     rightDrive.spin(forward, speed, percent);
     wait(10, msec);
-    t += 10;
+    elapsed += 10;
   }
 
   leftDrive.stop(brake);
@@ -380,17 +391,19 @@ void turnDegrees(double angle, int maxSpeed) {
   rightDrive.resetPosition();
 
   double kP = 0.4;   // how strongly it slows down near the target
-  int t = 0;         // timer
+  int elapsed = 0;         // timer
 
-  while (t < 1500) {
+  int timeout = (int)std::max(1500.0, (fabs(angle) * 20.0) + 1000.0);      // set a timeout based on the target distance to prevent getting stuck
+
+  while (elapsed < timeout) {
     // 1. how far is left?
     double travelled = (leftDrive.position(degrees) - rightDrive.position(degrees)) / 2.0;
     double error = target - travelled;
 
     // 3 close enough?
-    if (fabs(error) < 5) break;        // if close engouh then slow down for not tipping 
+    if (fabs(error) == 0) break;
 
-    // 2. Set speed: far = fast, close = slow
+      // 2. Set speed: far = fast, close = slow
     double speed = error * kP;
     if (speed >  maxSpeed) speed =  maxSpeed;       //condiitons
     if (speed < -maxSpeed) speed = -maxSpeed;
@@ -399,7 +412,7 @@ void turnDegrees(double angle, int maxSpeed) {
     leftDrive.spin(forward, speed, percent);
     rightDrive.spin(reverse, speed, percent);      //assign the value to each
     wait(10, msec);
-    t += 10;
+    elapsed += 10;
   }
 
   leftDrive.stop(brake);
@@ -412,11 +425,19 @@ void turnDegrees(double angle, int maxSpeed) {
 void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
+
+  liftMotors.spinToPosition(390, degrees, 100, velocityUnits::pct, true);
+  toggleClaw(true);
+  toggleArm();
+
   driveInches(6,60);
   turnDegrees(105.0, 60);
   driveInches(28,60);
   turnDegrees(15,60);
   driveInches(6,60);
+
+  liftMotors.spinFor(reverse, 200, degrees, 100, velocityUnits::pct, true);
+
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1,1);
   Controller1.Screen.print("L:%.0f R:%.0f", leftDrive.position(degrees), rightDrive.position(degrees) );            //display the degree spinned 
@@ -529,6 +550,15 @@ void usercontrol(void) {
       }
       toggleMode = !toggleMode;
       armExtended = true;
+    }
+
+    if (armExtended && toggleMode) {
+      if (liftMotors.position(degrees) > 900) {
+        armMotor.spinToPosition(95, degrees, 100, velocityUnits::pct, false);
+      }
+      else {
+        armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, false);
+      }
     }
 
     displayScreen();
