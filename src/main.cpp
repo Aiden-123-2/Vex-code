@@ -198,7 +198,7 @@ void controlMotorSpeeds()  {
 
 void toggleIntakeMode() {
   if (intakeMode) {
-    intakeMotor.spin(reverse, 120, percent);
+    intakeMotor.spin(reverse, 100, percent);
     wait(160, msec);
     intakeMotor.stop();
 
@@ -344,27 +344,48 @@ double inchesToDegrees(double inches) {
   return inches / (WHEEL_DIAMETER * 3.14159) * 360.0 * GEAR_RATIO;
 }
 
-void driveInches(double inches, int speed) {
-  double deg = inchesToDegrees(inches);
+void driveInches(double inches, int maxSpeed) {
+  double target = inchesToDegrees(inches);
   leftDrive.resetPosition();
   rightDrive.resetPosition();
-  leftDrive.spinFor(forward, deg, degrees, speed, velocityUnits::pct, false);
-  rightDrive.spinFor(forward, deg, degrees, speed, velocityUnits::pct); 
+  
+  double kP = 0.4;  // how strongly it slows down near the target
+  int t = 0;        // timer
+
+  while (t < 3000) {
+    double travelled = (leftDrive.position(degrees) + rightDrive.position(degrees)) / 2.0;
+    double error = target - travelled;
+
+    if (fabs(error) < 5) break;  // if it gets close enough then stop to prevent overshooting
+
+    double speed = error * kP;
+    if (speed > maxSpeed) speed = maxSpeed;
+    if (speed < -maxSpeed) speed = -maxSpeed;
+    if (fabs(speed) < 5) speed = (speed > 0) ? 5 : -5;  // minimum speed to prevent stalling
+
+    leftDrive.spin(forward, speed, percent);
+    rightDrive.spin(forward, speed, percent);
+    wait(10, msec);
+    t += 10;
+  }
+
+  leftDrive.stop(brake);
+  rightDrive.stop(brake);
 }
 
-void driveDegree(double angle, int maxSpeed) {
+void turnDegrees(double angle, int maxSpeed) {
   // how many motor degrees each side needs to turn
   double target = inchesToDegrees(TRACK_WIDTH * 3.14159 * angle / 360.0);
   leftDrive.resetPosition();
   rightDrive.resetPosition();
 
-  double kP = 0.2;   // how strongly it slows down near the target
+  double kP = 0.4;   // how strongly it slows down near the target
   int t = 0;         // timer
 
   while (t < 3000) {
     // 1. how far is left?
-    double traveled = (leftDrive.position(degrees) - rightDrive.position(degrees)) / 2.0;
-    double error = target - traveled;
+    double travelled = (leftDrive.position(degrees) - rightDrive.position(degrees)) / 2.0;
+    double error = target - travelled;
 
     // 3 close enough?
     if (fabs(error) < 5) break;        // if close engouh then slow down for not tipping 
@@ -373,7 +394,7 @@ void driveDegree(double angle, int maxSpeed) {
     double speed = error * kP;
     if (speed >  maxSpeed) speed =  maxSpeed;       //condiitons
     if (speed < -maxSpeed) speed = -maxSpeed;
-    if (fabs(speed) < 5) speed = (speed > 0) ? 5 : -5;
+    if (fabs(speed) < 5) speed = (speed > 0) ? 5 : -5;  // minimum speed to prevent stalling
 
     leftDrive.spin(forward, speed, percent);
     rightDrive.spin(reverse, speed, percent);      //assign the value to each
@@ -392,9 +413,9 @@ void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
   driveInches(6,60);
-  driveDegree(105.0, 60);
+  turnDegrees(105.0, 60);
   driveInches(28,60);
-  driveDegree(15,60);
+  turnDegrees(15,60);
   driveInches(6,60);
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1,1);
