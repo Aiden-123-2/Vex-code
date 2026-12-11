@@ -112,7 +112,7 @@ void toggleIntakeMode() {
   }
 
   else {
-    liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
+    liftMotors.spinToPosition(320, degrees, 100, velocityUnits::pct, true);
     if (armExtended) {
       toggleArm();
     }
@@ -305,6 +305,40 @@ competition Competition;
 /*                          Pre-Autonomous Functions                         */
 /*---------------------------------------------------------------------------*/
 
+
+int autonSelected = 0;
+int totalAutons = 4;
+
+void drawAutonSelector() {
+  Brain.Screen.clearScreen();
+  Brain.Screen.setFont(monoL);
+
+  if (autonSelected == 0) {
+    Brain.Screen.setFillColor(red);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "0: RED LEFT");
+  }
+
+    else if (autonSelected == 1) {
+    Brain.Screen.setFillColor(red);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "1: RED RIGHT");
+  } 
+
+  else if (autonSelected == 2) {
+    Brain.Screen.setFillColor(blue);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "2: BLUE LEFT");
+  } 
+
+  else if (autonSelected == 3) {
+    Brain.Screen.setFillColor(blue);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "3: BLUE RIGHT");
+  }
+}
+
+
 void pre_auton(void) {
   clawMotor.spin(reverse, 50, percent);
   int timeout = 0;
@@ -312,7 +346,6 @@ void pre_auton(void) {
 
   liftMotors.resetPosition();
   liftMotors.setStopping(hold);
-  liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
 
   while (fabs(clawMotor.velocity(rpm)) > 0.1 && timeout < 100) {    //wait until the claw is fully closed or a timeout of 2 seconds is reached to prevent the robot from getting stuck
     wait(20, msec);  //wait for the claw to fully close
@@ -331,18 +364,15 @@ void pre_auton(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
-  Controller1.Screen.clearScreen();
-  Controller1.Screen.setCursor(1, 1);
-  Controller1.Screen.print(">Lift Power: %d%%", liftPower);
-  Controller1.Screen.setCursor(2, 1);
-  Controller1.Screen.print("Arm Power: %d%%", armPower);
-  Controller1.Screen.setCursor(3, 1);
-  Controller1.Screen.print("Drive Power: %d%%", drivePower);
+  drawAutonSelector();
 
-  armMotor.spinToPosition(20, degrees, armPower, velocityUnits::pct, true);
-  toggleClaw(false);
-  armMotor.spinToPosition(0, degrees, armPower, velocityUnits::pct, true);
-  liftMotors.spinToPosition(0, degrees, 100, velocityUnits::pct, true);
+  while (Competition.isEnabled() == false) {
+    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed)) {
+      autonSelected = (autonSelected + 1) % totalAutons;
+    }
+    drawAutonSelector();
+    wait(20, msec);
+  }
 }
 
 
@@ -389,7 +419,7 @@ void driveInches(double inches, int maxSpeed) {
 
 void turnDegrees(double angle, int maxSpeed) {
   // how many motor degrees each side needs to turn
-  double target = inchesToDegrees(TRACK_WIDTH * 3.14159 * angle / 360.0);
+  double target = inchesToDegrees(TRACK_WIDTH * 3.14159 * (-angle) / 360.0);
   leftDrive.resetPosition();
   rightDrive.resetPosition();
 
@@ -430,21 +460,28 @@ void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
-  liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
-  toggleClaw(true);
-  toggleArm();
+  liftMotors.spinToPosition(320, degrees, 100, velocityUnits::pct, true);
+  armMotor.spinToPosition(20, degrees, 100, velocityUnits::pct, true);
+  armExtended = true;
+  toggleIntakeMode();
 
-  driveInches(6,60);
-  turnDegrees(105.0, 60);
-  driveInches(30,60);
-  turnDegrees(15,60);
-  driveInches(6,60);
+  if (autonSelected == 1) {
+    driveInches(6,60);
+    turnDegrees(105.0, 60);
+    driveInches(30,60);
+    turnDegrees(15,60);
+    driveInches(6,60);
+    liftMotors.spinFor(reverse, 200, degrees, 100, velocityUnits::pct, true);
+  }
 
-  liftMotors.spinFor(reverse, 200, degrees, 100, velocityUnits::pct, true);
 
   Controller1.Screen.clearScreen();
-  Controller1.Screen.setCursor(1,1);
-  Controller1.Screen.print("L:%.0f R:%.0f", leftDrive.position(degrees), rightDrive.position(degrees) );            //display the degree spinned 
+  Controller1.Screen.setCursor(1, 1);
+  Controller1.Screen.print(">Lift Power: %d%%", liftPower);
+  Controller1.Screen.setCursor(2, 1);
+  Controller1.Screen.print("Arm Power: %d%%", armPower);
+  Controller1.Screen.setCursor(3, 1);
+  Controller1.Screen.print("Drive Power: %d%%", drivePower);
 }
 
 
@@ -522,7 +559,7 @@ void usercontrol(void) {
 
 
 
-    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= 290) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
+    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= 320) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
       toggleArm();
     }
 
