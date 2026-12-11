@@ -382,7 +382,7 @@ void turnDegrees(double angle, int maxSpeed) {
   double kP = 0.4;   // how strongly it slows down near the target
   int t = 0;         // timer
 
-  while (t < 3000) {
+  while (t < 1500) {
     // 1. how far is left?
     double travelled = (leftDrive.position(degrees) - rightDrive.position(degrees)) / 2.0;
     double error = target - travelled;
