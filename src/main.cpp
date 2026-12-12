@@ -281,6 +281,7 @@ void displayScreen() {
     if (screen > 3) {   //if the screen number is greater than 2, reset it to 1
       screen = 1;
     }
+    lastIntakeHeight = 0;
   }
 
   if (screen == 1) {
@@ -423,15 +424,15 @@ void drawAutonSelector(int autonSelected) {
    
 
 // place cone same for everyside 
-    liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
-    armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);             
-    liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, true);
-    if (!clawOpen) toggleClaw(true);
-     wait(250, msec);
-     armMotor.spinToPosition(0, degrees, 100, velocityUnits::pct, false);
-     liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
-    armExtended = false;
-    driveInches(-2.5, 40);
+  liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
+  armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);             
+  liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, true);
+  if (!clawOpen) toggleClaw(true);
+    wait(250, msec);
+    armMotor.spinToPosition(0, degrees, 100, velocityUnits::pct, false);
+    liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
+  armExtended = false;
+  driveInches(-2.5, 40);
   
   if (autonSelected == 0) {
     Brain.Screen.setFillColor(red);
@@ -536,7 +537,6 @@ void autonomous(void) {
   armExtended = true;
   toggleIntakeMode();
   drawAutonSelector(1);    //change the number here in auto
-  
 
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1, 1);
