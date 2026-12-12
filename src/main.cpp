@@ -128,6 +128,25 @@ void toggleIntakeMode() {
   intakeMode = !intakeMode;
 }
 
+void clawToggleMode() {
+  if (toggleMode) {
+    liftMotors.spinToPosition(750, degrees, 100, velocityUnits::pct, false);
+    armMotor.spinToPosition(120, degrees, 100, velocityUnits::pct, false);
+  }
+
+  else {
+    liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
+    
+    armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, false);
+
+    if (!clawOpen) {
+      toggleClaw(false);
+    }
+  }
+  toggleMode = !toggleMode;
+  armExtended = true;
+}
+
 
 int applyScaling(int value) {    //Applying the deadzone to joystick values
   float scaled = 0.0f;   //variable to store the scaled value of the joystick
@@ -417,77 +436,33 @@ void turnDegrees(double angle, int maxSpeed) {
 
 
 
-void drawAutonSelector(int autonSelected) {
+void drawAutonSelector() {
   Brain.Screen.clearScreen();
   Brain.Screen.setFont(monoL);
   driveInches(6.5, 40);   // 6.5 tested 
    
-
-// place cone same for everyside 
-  liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
-  armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);             
-  liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, true);
-  if (!clawOpen) toggleClaw(true);
-    wait(250, msec);
-    armMotor.spinToPosition(0, degrees, 100, velocityUnits::pct, false);
-    liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
-  armExtended = false;
-  driveInches(-2.5, 40);
-  
   if (autonSelected == 0) {
     Brain.Screen.setFillColor(red);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "0: RED LEFT");
-                     
-    turnDegrees(105.0, 50);      // turn to run along the wall
-    driveInches(28, 60);                  
-    turnDegrees(-15.0 , 40);      // to go parrels
-    driveInches(6, 60);                   //line upa and move forward to reacht the toggle
-
-    flipToggle(120, 60);    // red: 2 times fliping  blue : 1 time 
-    driveInches(-4, 50);                  // back off so nothing touches the Toggle  or get lose mark
-    
-    
-    
   }
 
     else if (autonSelected == 1) {
     Brain.Screen.setFillColor(red);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "1: RED RIGHT");
-    turnDegrees(75, 50);      
-    driveInches(-28, 60);                  
-    turnDegrees(15.0 , 40);      
-    driveInches(-6, 60);                   
-
-    flipToggle(120, 60);    
-    driveInches(4, 50);                  //
   } 
 
   else if (autonSelected == 2) {
     Brain.Screen.setFillColor(blue);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "2: BLUE LEFT");
-      turnDegrees(105.0, 50);     
-    driveInches(28, 60);                  
-    turnDegrees(-15.0 , 40);     
-    driveInches(6, 60);                   
-    flipToggle( 480, 60);   
-    driveInches(-4, 50);                 
   } 
 
   else if (autonSelected == 3) {
     Brain.Screen.setFillColor(blue);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "3: BLUE RIGHT");
-    turnDegrees(75, 50);      
-    driveInches(-28, 60);                  
-    turnDegrees(15.0 , 40);      
-    driveInches(-6, 60);                  
-
-    flipToggle( 480, 60);   
-    driveInches(4, 50);                 
-    
   }
 }
 /*---------------------------------------------------------------------------*/
@@ -519,12 +494,11 @@ void pre_auton(void) {
   rightDrive.setStopping(brake);
 
   
-
-
   while (Competition.isEnabled() == false) {
     if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed)) {
       autonSelected = (autonSelected + 1) % totalAutons;
     }
+
     wait(20, msec);
   }
 }
@@ -532,11 +506,29 @@ void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
-  liftMotors.spinToPosition(intakeModeHeight, degrees, 100, velocityUnits::pct, true);
-  armMotor.spinToPosition(20, degrees, 100, velocityUnits::pct, true);
-  armExtended = true;
-  toggleIntakeMode();
-  drawAutonSelector(1);    //change the number here in auto
+  driveInches(-4, 80);
+  clawToggleMode();
+  wait(600, msec);
+  driveInches(3, 80);
+  clawToggleMode();
+  wait(400, msec);
+  driveInches(-1, 80);
+
+
+  if (autonSelected == 0) {     //Red left
+  }
+
+  else if (autonSelected == 1) {    //Red right
+    
+  }
+
+  else if (autonSelected == 2) {    //Blue left
+    
+  }
+
+  else if (autonSelected == 3) {    //Blue right
+    
+  }
 
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1, 1);
@@ -636,22 +628,7 @@ void usercontrol(void) {
 
 
     if (wasPressed(Controller1.ButtonY.pressing(), buttonYPressed)) {       //Using claw as toggle mechanism
-      if (toggleMode) {
-        liftMotors.spinToPosition(750, degrees, 100, velocityUnits::pct, false);
-        armMotor.spinToPosition(120, degrees, 100, velocityUnits::pct, false);
-      }
-
-      else {
-        liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
-        
-        armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, false);
-
-        if (!clawOpen) {
-          toggleClaw(false);
-        }
-      }
-      toggleMode = !toggleMode;
-      armExtended = true;
+      clawToggleMode();
     }
     
 
