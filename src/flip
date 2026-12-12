@@ -167,7 +167,7 @@ void controlMotorSpeeds()  {
     if (selected > 3) {
       selected = 1;
     }
-    
+   
     speedChanged = true;
   }
 
@@ -310,8 +310,8 @@ competition Competition;
 
 
 // ---- Robot measurements ----
-const double TOGGLE_GEAR_RATIO = 1.5;
-const int FLIP_DIRECTION = -1;   // -1 = lift goes DOWN to flip. If it flips the wrong way, change to 1
+
+const int FLIP_DIRECTION = 1;   // -1 = lift goes DOWN to flip. If it flips the wrong way, change to 1
 
 const double WHEEL_DIAMETER = 3.25;
 const double GEAR_RATIO = 60.0 / 36.0;   // 36 on motor, 60 on wheel
@@ -353,13 +353,12 @@ void driveInches(double inches, int maxSpeed) {
   rightDrive.stop(brake);
 }
 void flipToggle(double toggleDegrees, int speed) {
-  double motorDegrees = toggleDegrees / TOGGLE_GEAR_RATIO;
-  double start = liftMotors.position(degrees);
-  double target = start + FLIP_DIRECTION * motorDegrees;
-  if (target < 0) target = 0;
+  double motorDegrees = toggleDegrees/1.5;          // 1:1.5
+  double start = liftMotors.position(degrees);                      // start show what position it is at right now
+  double target = start + FLIP_DIRECTION * motorDegrees;                                            //min and max of the lift
   if (target > liftMaxHeight) target = liftMaxHeight;
 
-  liftMotors.spinToPosition(target, degrees, speed, velocityUnits::pct, true);
+  liftMotors.spinToPosition(target, degrees, speed, velocityUnits::pct, true);     //assingitto the lfit so it will move
   wait(150, msec);
 }
 void turnDegrees(double angle, int maxSpeed) {
@@ -375,18 +374,18 @@ void turnDegrees(double angle, int maxSpeed) {
   int timeout = (int)std::max(1500.0, (fabs(angle) * 20.0) + 1000.0);      // set a timeout based on the target distance to prevent getting stuck
 
   while (elapsed < timeout) {
-    // 1. how far is left?
+    //how far 
     double travelled = (leftDrive.position(degrees) - rightDrive.position(degrees)) / 2.0;
-    double error = target - travelled;
+    double error = target - travelled;  // each drives the same amount
 
-    // 3 close enough?
+    // close
     if (fabs(error) < tolerance) break;
 
-      // 2. Set speed: far = fast, close = slow
+      //far = fast close = slow down
     double speed = error * kP;
     if (speed >  maxSpeed) speed =  maxSpeed;       //condiitons
     if (speed < -maxSpeed) speed = -maxSpeed;
-    if (fabs(speed) < 5) speed = (speed > 0) ? 5 : -5;  // minimum speed to prevent stalling
+    if (fabs(speed) < 5) speed = (speed > 0) ? 5 : -5;  // minimum speed to prevent tipping over
 
     leftDrive.spin(forward, speed, percent);
     rightDrive.spin(reverse, speed, percent);      //assign the value to each
@@ -404,17 +403,17 @@ void turnDegrees(double angle, int maxSpeed) {
 void drawAutonSelector(int autonSelected) {
   Brain.Screen.clearScreen();
   Brain.Screen.setFont(monoL);
-  driveInches(6.5, 40);   // was 6, the target is 0.5 in deeper
+  driveInches(6.5, 40);   // 6.5 tested 
    
 
-// place cone
+// place cone same for everyside 
     liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
-    armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);
+    armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);             
     liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, true);
     if (!clawOpen) toggleClaw(true);
      wait(250, msec);
      armMotor.spinToPosition(0, degrees, 100, velocityUnits::pct, false);
-     liftMotors.spinToPosition(330, degrees, 100, velocityUnits::pct, true);
+     liftMotors.spinToPosition(290, degrees, 100, velocityUnits::pct, true);
     armExtended = false;
     driveInches(-2.5, 40);
   
@@ -425,11 +424,12 @@ void drawAutonSelector(int autonSelected) {
                      
     turnDegrees(105.0, 50);      // turn to run along the wall
     driveInches(28, 60);                  
-    turnDegrees(-15.0 , 40);      // straighten parallel to the wall
-    driveInches(6, 60);                   // line the mechanism up with the Toggle
+    turnDegrees(-15.0 , 40);      // to go parrels
+    driveInches(6, 60);                   //line upa and move forward to reacht the toggle
 
-    flipToggle(480, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
-    driveInches(-4, 50);                  // back off so nothing touches the Toggle
+    flipToggle(480, 60);    // red: 2 times fliping  blue : 1 time 
+    driveInches(-4, 50);                  // back off so nothing touches the Toggle  or get lose mark
+    
     
     
   }
@@ -438,39 +438,38 @@ void drawAutonSelector(int autonSelected) {
     Brain.Screen.setFillColor(red);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "1: RED RIGHT");
-    turnDegrees(75, 50);      // turn to run along the wall
+    turnDegrees(75, 50);      
     driveInches(-28, 60);                  
-    turnDegrees(15.0 , 40);      // straighten parallel to the wall
-    driveInches(-6, 60);                   // line the mechanism up with the Toggle
+    turnDegrees(15.0 , 40);      
+    driveInches(-6, 60);                   
 
-    flipToggle(480, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
-    driveInches(4, 50);                  // back off so nothing touches the Toggle
+    flipToggle(480, 60);    
+    driveInches(4, 50);                  //
   } 
 
   else if (autonSelected == 2) {
     Brain.Screen.setFillColor(blue);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "2: BLUE LEFT");
-      turnDegrees(105.0, 50);      // turn to run along the wall
+      turnDegrees(105.0, 50);     
     driveInches(28, 60);                  
-    turnDegrees(-15.0 , 40);      // straighten parallel to the wall
-    driveInches(6, 60);                   // line the mechanism up with the Toggle
+    turnDegrees(-15.0 , 40);     
 
-    flipToggle( 120, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
-    driveInches(-4, 50);                  // back off so nothing touches the Toggle
+    flipToggle( 120, 60);   
+    driveInches(-4, 50);                 
   } 
 
   else if (autonSelected == 3) {
     Brain.Screen.setFillColor(blue);
     Brain.Screen.drawRectangle(0, 0, 480, 240);
     Brain.Screen.printAt(40, 120, "3: BLUE RIGHT");
-    turnDegrees(75, 50);      // turn to run along the wall
+    turnDegrees(75, 50);      
     driveInches(-28, 60);                  
-    turnDegrees(15.0 , 40);      // straighten parallel to the wall
-    driveInches(-6, 60);                   // line the mechanism up with the Toggle
+    turnDegrees(15.0 , 40);      
+    driveInches(-6, 60);                  
 
-    flipToggle( 120, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
-    driveInches(4, 50);                  // back off so nothing touches the Toggle
+    flipToggle( 120, 60);   
+    driveInches(4, 50);                 
     
   }
 }
