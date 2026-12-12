@@ -443,7 +443,7 @@ void drawAutonSelector(int autonSelected) {
     turnDegrees(-15.0 , 40);      // to go parrels
     driveInches(6, 60);                   //line upa and move forward to reacht the toggle
 
-    flipToggle(480, 60);    // red: 2 times fliping  blue : 1 time 
+    flipToggle(120, 60);    // red: 2 times fliping  blue : 1 time 
     driveInches(-4, 50);                  // back off so nothing touches the Toggle  or get lose mark
     
     
@@ -459,7 +459,7 @@ void drawAutonSelector(int autonSelected) {
     turnDegrees(15.0 , 40);      
     driveInches(-6, 60);                   
 
-    flipToggle(480, 60);    
+    flipToggle(120, 60);    
     driveInches(4, 50);                  //
   } 
 
@@ -470,8 +470,8 @@ void drawAutonSelector(int autonSelected) {
       turnDegrees(105.0, 50);     
     driveInches(28, 60);                  
     turnDegrees(-15.0 , 40);     
-
-    flipToggle( 120, 60);   
+    driveInches(6, 60);                   
+    flipToggle( 480, 60);   
     driveInches(-4, 50);                 
   } 
 
@@ -484,7 +484,7 @@ void drawAutonSelector(int autonSelected) {
     turnDegrees(15.0 , 40);      
     driveInches(-6, 60);                  
 
-    flipToggle( 120, 60);   
+    flipToggle( 480, 60);   
     driveInches(4, 50);                 
     
   }
