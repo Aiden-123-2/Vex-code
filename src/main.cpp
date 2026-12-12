@@ -27,6 +27,8 @@ motor liftRight(PORT19, true);
 motor_group liftMotors = {liftLeft, liftRight};
 int liftPower = 80;       //power to run the lift motors at
 const int liftMaxHeight = 1800;
+int intakeModeHeight = 320;
+int lastIntakeHeight;
 
 motor monitoredMotors[] = {leftFront, leftBack, rightFront, rightBack, intakeMotor, armMotor, clawMotor, liftLeft, liftRight};  //array of motors to be monitored for overheating
 
@@ -112,7 +114,7 @@ void toggleIntakeMode() {
   }
 
   else {
-    liftMotors.spinToPosition(320, degrees, 100, velocityUnits::pct, true);
+    liftMotors.spinToPosition(intakeModeHeight, degrees, 100, velocityUnits::pct, true);
     if (armExtended) {
       toggleArm();
     }
@@ -275,7 +277,7 @@ void displayScreen() {
   
   if (wasPressed(Controller1.ButtonRight.pressing(), buttonRightPressed)) {  //if button right is pressed and released, go to the next screen
     screen++;
-    if (screen > 2) {   //if the screen number is greater than 2, reset it to 1
+    if (screen > 3) {   //if the screen number is greater than 2, reset it to 1
       screen = 1;
     }
   }
@@ -293,8 +295,22 @@ void displayScreen() {
       lastBuffer[0] = '\0';
       lastBatteryLevel = -1;
     }
+
     monitorMotorTemps();
     monitorBattery();
+  }
+  else if (screen == 3) {
+    if (wasPressed(Controller1.ButtonLeft.pressing(), buttonLeftPressed)) {
+      intakeModeHeight = liftMotors.position(degrees);
+    }
+    if (intakeModeHeight != lastIntakeHeight) {
+      lastIntakeHeight = intakeModeHeight;
+      Controller1.Screen.clearScreen();
+      Controller1.Screen.setCursor(1, 1);
+      Controller1.Screen.print("IntakeMode Height:");
+      Controller1.Screen.setCursor(2, 1);
+      Controller1.Screen.print(intakeModeHeight);
+    }
   }
 }
 
@@ -460,7 +476,7 @@ void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
-  liftMotors.spinToPosition(320, degrees, 100, velocityUnits::pct, true);
+  liftMotors.spinToPosition(intakeModeHeight, degrees, 100, velocityUnits::pct, true);
   armMotor.spinToPosition(20, degrees, 100, velocityUnits::pct, true);
   armExtended = true;
   toggleIntakeMode();
@@ -535,8 +551,6 @@ void usercontrol(void) {
       intake = 0;
     }
 
-
-
     intakeMotor.spin(forward, intake * 100, percent);
 
 
@@ -558,8 +572,7 @@ void usercontrol(void) {
     }
 
 
-
-    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= 320) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
+    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed) && liftLeft.position(degrees) >= intakeModeHeight) {  //if button A is pressed and released and the lift is above a certain height, toggle the arm position
       toggleArm();
     }
 
@@ -574,7 +587,8 @@ void usercontrol(void) {
       clawClosing = false;
     }
 
-    if (wasPressed(Controller1.ButtonY.pressing(), buttonYPressed)) {
+
+    if (wasPressed(Controller1.ButtonY.pressing(), buttonYPressed)) {       //Using claw as toggle mechanism
       if (toggleMode) {
         liftMotors.spinToPosition(750, degrees, 100, velocityUnits::pct, false);
         armMotor.spinToPosition(120, degrees, 100, velocityUnits::pct, false);
@@ -592,6 +606,7 @@ void usercontrol(void) {
       toggleMode = !toggleMode;
       armExtended = true;
     }
+    
 
     if (armExtended && toggleMode) {
       if (liftMotors.position(degrees) > 900) {
