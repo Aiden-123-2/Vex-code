@@ -26,7 +26,7 @@ bool clawOpen = false;          //tracks if the claw is open or not
 motor liftLeft(PORT18);
 motor liftRight(PORT19, true);
 motor_group liftMotors = {liftLeft, liftRight};
-int liftPower = 80;       //power to run the lift motors at
+int liftPower = 100;       //power to run the lift motors at
 const int liftMaxHeight = 1800;
 int intakeModeHeight = 320;
 int lastIntakeHeight;
