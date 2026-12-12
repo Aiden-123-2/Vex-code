@@ -526,6 +526,7 @@ void autonomous(void) {
   intakeMotor.spin(forward, 100, percent);
   wait(600, msec);
   toggleClaw(true);
+  armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);
 
   if (autonSelected == 0) {     //Red left
 
@@ -548,6 +549,8 @@ void autonomous(void) {
     driveInches(-0.5, 80); 
 
   }
+
+  toggleClaw(true);
 
   Controller1.Screen.clearScreen();
   Controller1.Screen.setCursor(1, 1);
