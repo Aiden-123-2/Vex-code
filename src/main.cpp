@@ -466,9 +466,9 @@ void autonomous(void) {
   toggleIntakeMode();
 
   if (autonSelected == 1) {
-    driveInches(6,60);
+    driveInches(4,60);
     turnDegrees(105.0, 60);
-    driveInches(30,60);
+    driveInches(28,60);
     turnDegrees(15,60);
     driveInches(6,60);
     liftMotors.spinFor(reverse, 200, degrees, 100, velocityUnits::pct, true);
