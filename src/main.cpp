@@ -3,7 +3,8 @@
 using namespace vex;
 
 //motor and controller setup
-
+int autonSelected = 0;
+int totalAutons = 4;
 motor leftFront(PORT11, ratio18_1 ,false);        //left motors
 motor leftBack(PORT12,  ratio18_1 ,false);
 motor rightFront(PORT13,  ratio18_1 ,true);      //right motors
@@ -301,82 +302,17 @@ void displayScreen() {
 // A global instance of the competition
 competition Competition;
 
+
 /*---------------------------------------------------------------------------*/
 /*                          Pre-Autonomous Functions                         */
 /*---------------------------------------------------------------------------*/
 
 
-int autonSelected = 0;
-int totalAutons = 4;
-
-void drawAutonSelector() {
-  Brain.Screen.clearScreen();
-  Brain.Screen.setFont(monoL);
-
-  if (autonSelected == 0) {
-    Brain.Screen.setFillColor(red);
-    Brain.Screen.drawRectangle(0, 0, 480, 240);
-    Brain.Screen.printAt(40, 120, "0: RED LEFT");
-  }
-
-    else if (autonSelected == 1) {
-    Brain.Screen.setFillColor(red);
-    Brain.Screen.drawRectangle(0, 0, 480, 240);
-    Brain.Screen.printAt(40, 120, "1: RED RIGHT");
-  } 
-
-  else if (autonSelected == 2) {
-    Brain.Screen.setFillColor(blue);
-    Brain.Screen.drawRectangle(0, 0, 480, 240);
-    Brain.Screen.printAt(40, 120, "2: BLUE LEFT");
-  } 
-
-  else if (autonSelected == 3) {
-    Brain.Screen.setFillColor(blue);
-    Brain.Screen.drawRectangle(0, 0, 480, 240);
-    Brain.Screen.printAt(40, 120, "3: BLUE RIGHT");
-  }
-}
-
-
-void pre_auton(void) {
-  clawMotor.spin(reverse, 50, percent);
-  int timeout = 0;
-  wait(100, msec);  //wait for the claw to start closing before checking velocity
-
-  liftMotors.resetPosition();
-  liftMotors.setStopping(hold);
-
-  while (fabs(clawMotor.velocity(rpm)) > 0.1 && timeout < 100) {    //wait until the claw is fully closed or a timeout of 2 seconds is reached to prevent the robot from getting stuck
-    wait(20, msec);  //wait for the claw to fully close
-    timeout++;
-  }
-  clawMotor.setMaxTorque(40, percent);
-  clawMotor.setStopping(hold);
-  clawMotor.resetPosition();
-  clawOpen = false;
-
-  armMotor.resetPosition();
-  armMotor.setStopping(hold);
-  armExtended = false;
-
-
-  leftDrive.setStopping(brake);
-  rightDrive.setStopping(brake);
-
-  drawAutonSelector();
-
-  while (Competition.isEnabled() == false) {
-    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed)) {
-      autonSelected = (autonSelected + 1) % totalAutons;
-    }
-    drawAutonSelector();
-    wait(20, msec);
-  }
-}
-
 
 // ---- Robot measurements ----
+const double TOGGLE_GEAR_RATIO = 1.5;
+const int FLIP_DIRECTION = -1;   // -1 = lift goes DOWN to flip. If it flips the wrong way, change to 1
+
 const double WHEEL_DIAMETER = 3.25;
 const double GEAR_RATIO = 60.0 / 36.0;   // 36 on motor, 60 on wheel
 const double TRACK_WIDTH = 12.75;
@@ -416,7 +352,16 @@ void driveInches(double inches, int maxSpeed) {
   leftDrive.stop(brake);
   rightDrive.stop(brake);
 }
+void flipToggle(double toggleDegrees, int speed) {
+  double motorDegrees = toggleDegrees / TOGGLE_GEAR_RATIO;
+  double start = liftMotors.position(degrees);
+  double target = start + FLIP_DIRECTION * motorDegrees;
+  if (target < 0) target = 0;
+  if (target > liftMaxHeight) target = liftMaxHeight;
 
+  liftMotors.spinToPosition(target, degrees, speed, velocityUnits::pct, true);
+  wait(150, msec);
+}
 void turnDegrees(double angle, int maxSpeed) {
   // how many motor degrees each side needs to turn
   double target = inchesToDegrees(TRACK_WIDTH * 3.14159 * (-angle) / 360.0);
@@ -452,27 +397,130 @@ void turnDegrees(double angle, int maxSpeed) {
   leftDrive.stop(brake);
   rightDrive.stop(brake);
 }
+
+
+
+
+void drawAutonSelector(int autonSelected) {
+  Brain.Screen.clearScreen();
+  Brain.Screen.setFont(monoL);
+  driveInches(6.5, 40);   // was 6, the target is 0.5 in deeper
+   
+
+// place cone
+    liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, false);
+    armMotor.spinToPosition(90, degrees, 100, velocityUnits::pct, true);
+    liftMotors.spinToPosition(600, degrees, 100, velocityUnits::pct, true);
+    if (!clawOpen) toggleClaw(true);
+     wait(250, msec);
+     armMotor.spinToPosition(0, degrees, 100, velocityUnits::pct, false);
+     liftMotors.spinToPosition(330, degrees, 100, velocityUnits::pct, true);
+    armExtended = false;
+    driveInches(-2.5, 40);
+  
+  if (autonSelected == 0) {
+    Brain.Screen.setFillColor(red);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "0: RED LEFT");
+                     
+    turnDegrees(105.0, 50);      // turn to run along the wall
+    driveInches(28, 60);                  
+    turnDegrees(-15.0 , 40);      // straighten parallel to the wall
+    driveInches(6, 60);                   // line the mechanism up with the Toggle
+
+    flipToggle(480, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
+    driveInches(-4, 50);                  // back off so nothing touches the Toggle
+    
+    
+  }
+
+    else if (autonSelected == 1) {
+    Brain.Screen.setFillColor(red);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "1: RED RIGHT");
+    turnDegrees(75, 50);      // turn to run along the wall
+    driveInches(-28, 60);                  
+    turnDegrees(15.0 , 40);      // straighten parallel to the wall
+    driveInches(-6, 60);                   // line the mechanism up with the Toggle
+
+    flipToggle(480, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
+    driveInches(4, 50);                  // back off so nothing touches the Toggle
+  } 
+
+  else if (autonSelected == 2) {
+    Brain.Screen.setFillColor(blue);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "2: BLUE LEFT");
+      turnDegrees(105.0, 50);      // turn to run along the wall
+    driveInches(28, 60);                  
+    turnDegrees(-15.0 , 40);      // straighten parallel to the wall
+    driveInches(6, 60);                   // line the mechanism up with the Toggle
+
+    flipToggle( 120, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
+    driveInches(-4, 50);                  // back off so nothing touches the Toggle
+  } 
+
+  else if (autonSelected == 3) {
+    Brain.Screen.setFillColor(blue);
+    Brain.Screen.drawRectangle(0, 0, 480, 240);
+    Brain.Screen.printAt(40, 120, "3: BLUE RIGHT");
+    turnDegrees(75, 50);      // turn to run along the wall
+    driveInches(-28, 60);                  
+    turnDegrees(15.0 , 40);      // straighten parallel to the wall
+    driveInches(-6, 60);                   // line the mechanism up with the Toggle
+
+    flipToggle( 120, 60);    // red: 120° (80 motor deg), blue: 240° (160 motor deg)
+    driveInches(4, 50);                  // back off so nothing touches the Toggle
+    
+  }
+}
 /*---------------------------------------------------------------------------*/
 /*                              Autonomous Task                              */
 /*---------------------------------------------------------------------------*/
+void pre_auton(void) {
+  clawMotor.spin(reverse, 50, percent);
+  int timeout = 0;
+  wait(100, msec);  //wait for the claw to start closing before checking velocity
 
-void autonomous(void) {
+  liftMotors.resetPosition();
+  liftMotors.setStopping(hold);
+
+  while (fabs(clawMotor.velocity(rpm)) > 0.1 && timeout < 100) {    //wait until the claw is fully closed or a timeout of 2 seconds is reached to prevent the robot from getting stuck
+    wait(20, msec);  //wait for the claw to fully close
+    timeout++;
+  }
+  clawMotor.setMaxTorque(40, percent);
+  clawMotor.setStopping(hold);
+  clawMotor.resetPosition();
+  clawOpen = false;
+
+  armMotor.resetPosition();
+  armMotor.setStopping(hold);
+  armExtended = false;
+
+
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
+  
+
+
+  while (Competition.isEnabled() == false) {
+    if (wasPressed(Controller1.ButtonA.pressing(), buttonAPressed)) {
+      autonSelected = (autonSelected + 1) % totalAutons;
+    }
+    wait(20, msec);
+  }
+}
+void autonomous(void) {
+  leftDrive.setStopping(brake);
+  rightDrive.setStopping(brake);
   liftMotors.spinToPosition(320, degrees, 100, velocityUnits::pct, true);
   armMotor.spinToPosition(20, degrees, 100, velocityUnits::pct, true);
   armExtended = true;
   toggleIntakeMode();
-
-  if (autonSelected == 1) {
-    driveInches(4,60);
-    turnDegrees(105.0, 60);
-    driveInches(28,60);
-    turnDegrees(15,60);
-    driveInches(6,60);
-    liftMotors.spinFor(reverse, 200, degrees, 100, velocityUnits::pct, true);
-  }
+  drawAutonSelector(1);    //change the number here in auto
+  
 
 
   Controller1.Screen.clearScreen();
