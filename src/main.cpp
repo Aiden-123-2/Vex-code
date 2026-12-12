@@ -505,19 +505,34 @@ void pre_auton(void) {
 void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
+  driveInches(-4, 80);
+  clawToggleMode();
+  wait(600, msec);
+  driveInches(4, 80);
+  clawToggleMode();
+  wait(400, msec);
+  driveInches(-0.5, 80);
+  driveInches(-3.5, 80);
+  clawToggleMode();
+  wait(600, msec);
+  driveInches(4, 80);
+  clawToggleMode();
+  wait(400, msec);
+  driveInches(-0.5, 80); 
 
 
   if (autonSelected == 0) {     //Red left
-    driveInches(-4, 80);
-    clawToggleMode();
-    wait(600, msec);
-    driveInches(4, 80);
-    clawToggleMode();
-    wait(400, msec);
-    driveInches(-0.5, 80);
+
   }
 
   else if (autonSelected == 1) {    //Red right
+  }
+
+  else if (autonSelected == 2) {    //Blue left
+
+  }
+
+  else if (autonSelected == 3) {    //Blue right
     driveInches(-4, 80);
     clawToggleMode();
     wait(600, msec);
@@ -525,14 +540,7 @@ void autonomous(void) {
     clawToggleMode();
     wait(400, msec);
     driveInches(-0.5, 80); 
-  }
 
-  else if (autonSelected == 2) {    //Blue left
-    
-  }
-
-  else if (autonSelected == 3) {    //Blue right
-    
   }
 
   Controller1.Screen.clearScreen();
