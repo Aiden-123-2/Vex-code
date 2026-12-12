@@ -518,8 +518,14 @@ void autonomous(void) {
   driveInches(4, 80);
   clawToggleMode();
   wait(400, msec);
-  driveInches(-0.5, 80); 
-
+  driveInches(-0.5, 80);
+  clawOpen = false;
+  toggleClaw(true);
+  armMotor.spinToPosition(0, degrees, 100, velocityUnits::pct, false);
+  liftMotors.spinToPosition(intakeModeHeight + 10, degrees, 100, velocityUnits::pct, true);
+  intakeMotor.spin(forward, 100, percent);
+  wait(600, msec);
+  toggleClaw(true);
 
   if (autonSelected == 0) {     //Red left
 
