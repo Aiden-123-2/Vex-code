@@ -506,20 +506,25 @@ void autonomous(void) {
   leftDrive.setStopping(brake);
   rightDrive.setStopping(brake);
 
-  driveInches(-4, 80);
-  clawToggleMode();
-  wait(600, msec);
-  driveInches(3, 80);
-  clawToggleMode();
-  wait(400, msec);
-  driveInches(-1, 80);
-
 
   if (autonSelected == 0) {     //Red left
+    driveInches(-4, 80);
+    clawToggleMode();
+    wait(600, msec);
+    driveInches(4, 80);
+    clawToggleMode();
+    wait(400, msec);
+    driveInches(-0.5, 80);
   }
 
   else if (autonSelected == 1) {    //Red right
-    
+    driveInches(-4, 80);
+    clawToggleMode();
+    wait(600, msec);
+    driveInches(4, 80);
+    clawToggleMode();
+    wait(400, msec);
+    driveInches(-0.5, 80); 
   }
 
   else if (autonSelected == 2) {    //Blue left
